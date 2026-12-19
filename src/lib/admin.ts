@@ -350,6 +350,8 @@ export function initAdmin() {
         `admin: ${editandoSeccion ? 'editar' : 'crear'} sección ${slug}`
       );
       say(`✅ Sección "${nombre}" publicada. La web se actualiza en 1-2 min.`);
+      // GitHub tarda un instante en listar el archivo recién creado
+      await new Promise((r) => setTimeout(r, 1500));
       await refrescar();
     } catch (err) {
       say(`No se pudo publicar: ${(err as Error).message}`, true);
@@ -612,6 +614,7 @@ export function initAdmin() {
       say('Publicando ficha y archivos…');
       await commit(cambios, `admin: ${editandoFicha ? 'editar' : 'crear'} ficha ${slug}`);
       say(`✅ Ficha "${titulo}" publicada. La web se actualiza en 1-2 min.`);
+      await new Promise((r) => setTimeout(r, 1500));
       await refrescar();
       const guardada = fichas.find((f) => f.slug === slug);
       if (guardada) cargarFicha(guardada);
