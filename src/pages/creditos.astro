@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+---
+
+<Base title="Créditos" description="Créditos y licencias de los contenidos de Pichidex.">
+  <article class="prose-pichidex mx-auto max-w-3xl px-4 pb-10 pt-12">
+    <h1 class="font-display text-4xl font-semibold">Créditos</h1>
+    <p>
+      Pichidex es una wiki hecha por fans para un modpack privado. No está afiliada a Nintendo,
+      Game Freak, The Pokémon Company ni a Mojang.
+    </p>
+
+    <h2>Modelos y texturas</h2>
+    <ul>
+      <li>
+        Modelos y texturas de las fusiones: <strong>CobblemonInfiniteFusion</strong>, por
+        KuriyamaYasura. Se publican aquí con fines de documentación del modpack.
+      </li>
+      <li>
+        Cobblemon y sus assets pertenecen a sus autores. Pokémon es una marca de Nintendo,
+        Game Freak y The Pokémon Company.
+      </li>
+    </ul>
+
+    <h2>Software</h2>
+    <ul>
+      <li>Astro, Tailwind CSS y three.js, con sus respectivas licencias open source.</li>
+      <li>Tipografías Fredoka, Nunito y Pixelify Sans, distribuidas bajo SIL Open Font License.</li>
+    </ul>
+
+    <h2>Contacto</h2>
+    <p>
+      ¿Encontraste un error o quieres aportar? Escríbenos en
+      <a href="https://github.com/inselse/pichidex" rel="noopener noreferrer" target="_blank">
+        GitHub</a
+      >.
+    </p>
+    <p class="text-sm text-muted">
+      Si eres autor de algún contenido y quieres que se retire, abre un issue y lo hacemos.
+    </p>
+    <a href={url('/')} class="btn btn-ghost mt-6">Volver al inicio</a>
+  </article>
+</Base>

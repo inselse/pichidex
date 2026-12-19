@@ -1,0 +1,72 @@
+---
+import { url } from '../lib/site';
+
+interface Props {
+  modelo: string;
+  animacion?: string;
+  textura: string;
+  shiny?: string;
+  nombre: string;
+}
+
+const { modelo, animacion, textura, shiny, nombre } = Astro.props;
+---
+
+<figure
+  class="model-viewer card overflow-hidden"
+  data-model-viewer
+  data-model={url(modelo)}
+  data-anim={animacion ? url(animacion) : ''}
+  data-texture={url(textura)}
+  data-shiny={shiny ? url(shiny) : ''}
+  data-nombre={nombre}
+>
+  <div class="relative aspect-square w-full bg-surface2/70 sm:aspect-[4/3]" data-stage>
+    <canvas class="absolute inset-0 block h-full w-full touch-none"></canvas>
+    <p
+      data-status
+      class="absolute inset-0 grid place-items-center text-sm font-bold text-muted"
+      aria-live="polite"
+    >
+      Cargando modelo…
+    </p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2 border-t-2 border-line p-3">
+    <div class="flex flex-wrap gap-1" data-anims></div>
+    <div class="ml-auto flex items-center gap-2">
+      {
+        shiny && (
+          <button type="button" class="chip hover:bg-sun/50" data-shiny>
+            ✨ Shiny
+          </button>
+        )
+      }
+      <button type="button" class="chip hover:bg-surface2" data-reset aria-label="Reiniciar la vista">
+        ↺
+      </button>
+    </div>
+  </div>
+  <figcaption class="sr-only">{nombre} en 3D</figcaption>
+</figure>
+
+<script>
+  import { mountViewer } from '../lib/viewer';
+
+  const viewers = document.querySelectorAll<HTMLElement>('[data-model-viewer]');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            io.unobserve(entry.target);
+            mountViewer(entry.target as HTMLElement).catch((err) => console.error(err));
+          }
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    viewers.forEach((el) => io.observe(el));
+  } else {
+    viewers.forEach((el) => mountViewer(el).catch((err) => console.error(err)));
+  }
+</script>

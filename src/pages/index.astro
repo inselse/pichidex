@@ -1,0 +1,94 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import FichaCard from '../components/FichaCard.astro';
+import ModelViewer from '../components/ModelViewer.astro';
+import { url } from '../lib/site';
+
+const secciones = (await getCollection('secciones')).sort((a, b) => a.data.orden - b.data.orden);
+const fichas = (await getCollection('fichas')).sort((a, b) => a.data.orden - b.data.orden);
+const conModelo = fichas.filter((f) => f.data.modelo && f.data.textura);
+const destacada = conModelo.find((f) => f.id === 'arcevoir') ?? conModelo[0];
+const recientes = fichas.slice(0, 8);
+const contar = (id: string) => fichas.filter((f) => f.data.seccion === id).length;
+---
+
+<Base description="Wiki del modpack de Cobblemon: fusiones, especiales, guías y modelos 3D.">
+  <section class="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-10 pt-12 md:grid-cols-[1.1fr_1fr] md:pt-20">
+    <div class="reveal">
+      <span class="chip mb-5 bg-sun/60">🧸 modpack en progreso</span>
+      <h1 class="font-display text-5xl font-semibold leading-[1.05] sm:text-6xl">
+        Bienvenido a <span class="text-pink-deep">Pichidex</span>
+      </h1>
+      <p class="mt-5 max-w-prose text-lg text-muted">
+        La wiki de nuestro modpack de Cobblemon: fusiones imposibles, secretos y guías. Mira
+        cada Pokémon girar en 3D, tal como lo verás en el juego.
+      </p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href={url('/fusiones')} class="btn btn-primary">🧬 Ver fusiones</a>
+        <a href={url('/guias')} class="btn btn-ghost">📖 Cómo empezar</a>
+      </div>
+    </div>
+
+    {
+      destacada && (
+        <div class="reveal">
+          <ModelViewer
+            modelo={destacada.data.modelo!}
+            animacion={destacada.data.animacion}
+            textura={destacada.data.textura!}
+            shiny={destacada.data.shiny}
+            nombre={destacada.data.titulo}
+          />
+          <p class="mt-2 text-center text-xs text-muted">
+            Arrastra para girar · rueda o pellizco para acercar
+          </p>
+        </div>
+      )
+    }
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-10">
+    <h2 class="font-display text-2xl font-semibold">Explora la wiki</h2>
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        secciones.map((s) => (
+          <a
+            href={url(`/${s.id}`)}
+            class="card reveal group relative overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-1 hover:rotate-[-0.6deg] hover:shadow-pop"
+          >
+            <span
+              class="absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-50 blur-xl transition-transform duration-500 group-hover:scale-150"
+              style={`background:${s.data.color}`}
+              aria-hidden="true"
+            />
+            <span class="text-3xl" aria-hidden="true">{s.data.emoji}</span>
+            <h3 class="mt-2 font-display text-xl font-semibold">{s.data.nombre}</h3>
+            <p class="mt-1 line-clamp-2 text-sm text-muted">{s.data.descripcion}</p>
+            <span class="mt-4 inline-block font-pixel text-xs text-pink-deep">
+              {contar(s.id)} {contar(s.id) === 1 ? 'entrada' : 'entradas'} →
+            </span>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  {
+    recientes.length > 0 && (
+      <section class="mx-auto max-w-6xl px-4 py-10">
+        <div class="flex items-end justify-between gap-4">
+          <h2 class="font-display text-2xl font-semibold">Recién añadido</h2>
+          <a href={url('/fusiones')} class="link-soft text-sm font-bold">
+            Ver todo
+          </a>
+        </div>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {recientes.map((f) => (
+            <FichaCard ficha={f} emoji="🧬" />
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Base>

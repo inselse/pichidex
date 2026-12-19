@@ -1,0 +1,54 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import FichaCard from '../components/FichaCard.astro';
+import { url } from '../lib/site';
+
+export async function getStaticPaths() {
+  const secciones = await getCollection('secciones');
+  return secciones.map((seccion) => ({
+    params: { seccion: seccion.id },
+    props: { seccion },
+  }));
+}
+
+const { seccion } = Astro.props;
+const fichas = (await getCollection('fichas'))
+  .filter((f) => f.data.seccion === seccion.id)
+  .sort((a, b) => a.data.orden - b.data.orden || a.data.titulo.localeCompare(b.data.titulo));
+---
+
+<Base title={seccion.data.nombre} description={seccion.data.descripcion}>
+  <section class="mx-auto max-w-6xl px-4 pb-6 pt-12">
+    <div class="reveal flex flex-wrap items-center gap-3">
+      <span
+        class="grid h-14 w-14 place-items-center rounded-3xl text-3xl shadow-soft"
+        style={`background:${seccion.data.color}`}
+        aria-hidden="true">{seccion.data.emoji}</span
+      >
+      <div>
+        <h1 class="font-display text-4xl font-semibold leading-none">{seccion.data.nombre}</h1>
+        <p class="mt-1 text-muted">{seccion.data.descripcion}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 pb-10">
+    {
+      fichas.length ? (
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {fichas.map((f) => (
+            <FichaCard ficha={f} emoji={seccion.data.emoji} />
+          ))}
+        </div>
+      ) : (
+        <div class="card reveal p-10 text-center">
+          <p class="text-4xl" aria-hidden="true">🌱</p>
+          <p class="mt-3 font-display text-xl font-semibold">Todavía no hay entradas aquí</p>
+          <p class="mt-1 text-muted">Esta sección está creciendo. Vuelve pronto.</p>
+          <a href={url('/')} class="btn btn-ghost mt-5">Volver al inicio</a>
+        </div>
+      )
+    }
+  </section>
+</Base>

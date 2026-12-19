@@ -1,0 +1,173 @@
+---
+import { getCollection } from 'astro:content';
+import { url } from '../lib/site';
+
+const secciones = (await getCollection('secciones')).sort((a, b) => a.data.orden - b.data.orden);
+const path = Astro.url.pathname;
+const activa = (id: string) => path.replace(/\/$/, '') === url(`/${id}`);
+---
+
+<header class="sticky top-0 z-40 border-b-2 border-line/60 bg-bg/80 backdrop-blur-md">
+  <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+    <a href={url('/')} class="group flex shrink-0 items-center gap-2" aria-label="Pichidex, inicio">
+      <img
+        src={url('/favicon.svg')}
+        alt=""
+        width="32"
+        height="32"
+        class="h-8 w-8 transition-transform duration-300 group-hover:rotate-12"
+      />
+      <span class="font-pixel text-2xl leading-none">Pichidex</span>
+    </a>
+
+    <nav class="ml-3 hidden items-center gap-1 md:flex" aria-label="Secciones">
+      {
+        secciones.map((s) => (
+          <a
+            href={url(`/${s.id}`)}
+            class:list={[
+              'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold transition-colors',
+              activa(s.id) ? 'bg-surface2 text-pink-deep' : 'text-muted hover:bg-surface2 hover:text-ink',
+            ]}
+          >
+            <span class="mr-1" aria-hidden="true">{s.data.emoji}</span>
+            {s.data.nombre}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="ml-auto flex items-center gap-2">
+      <div class="relative" data-search>
+        <label class="sr-only" for="buscador">Buscar en la wiki</label>
+        <input
+          id="buscador"
+          type="search"
+          autocomplete="off"
+          placeholder="Buscar…"
+          class="w-32 rounded-full border-2 border-line bg-surface px-3 py-1.5 text-sm outline-none transition-all focus:w-44 sm:w-44 sm:focus:w-56"
+        />
+        <div
+          data-results
+          class="card absolute right-0 top-full z-50 mt-2 hidden max-h-80 w-72 overflow-auto p-2 text-sm"
+        ></div>
+      </div>
+      <button
+        id="theme-toggle"
+        type="button"
+        class="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-line bg-surface text-base transition-transform hover:-translate-y-0.5"
+        aria-label="Cambiar de tema"
+      >
+        🌙
+      </button>
+    </div>
+  </div>
+
+  <nav class="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Secciones">
+    {
+      secciones.map((s) => (
+        <a
+          href={url(`/${s.id}`)}
+          class:list={[
+            'shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold',
+            activa(s.id) ? 'bg-surface2 text-pink-deep' : 'text-muted',
+          ]}
+        >
+          <span class="mr-1" aria-hidden="true">{s.data.emoji}</span>
+          {s.data.nombre}
+        </a>
+      ))
+    }
+  </nav>
+</header>
+
+<script>
+  import { url } from '../lib/site';
+
+  const toggle = document.getElementById('theme-toggle');
+  function paintToggle() {
+    if (!toggle) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    toggle.textContent = dark ? '☀️' : '🌙';
+    toggle.setAttribute('aria-label', dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+  }
+  paintToggle();
+  toggle?.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try {
+      localStorage.setItem('pichidex-theme', dark ? 'dark' : 'light');
+    } catch {}
+    paintToggle();
+  });
+
+  // Búsqueda instantánea sobre el índice estático
+  const box = document.querySelector<HTMLElement>('[data-search]');
+  if (box) {
+    const input = box.querySelector('input')!;
+    const panel = box.querySelector<HTMLElement>('[data-results]')!;
+    type Item = { t: string; d: string; u: string; s: string };
+    let index: Item[] | null = null;
+    let loading = false;
+
+    const norm = (s: string) =>
+      s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    async function load() {
+      if (index || loading) return;
+      loading = true;
+      try {
+        const res = await fetch(url('/search.json'));
+        index = await res.json();
+      } catch {
+        index = [];
+      }
+      loading = false;
+    }
+
+    function render() {
+      const q = norm(input.value.trim());
+      if (!q) {
+        panel.classList.add('hidden');
+        return;
+      }
+      const hits = (index ?? [])
+        .filter((it) => norm(`${it.t} ${it.d} ${it.s}`).includes(q))
+        .slice(0, 8);
+      panel.replaceChildren();
+      if (!hits.length) {
+        const p = document.createElement('p');
+        p.className = 'px-3 py-2 text-muted';
+        p.textContent = 'Sin resultados';
+        panel.append(p);
+      }
+      for (const hit of hits) {
+        const a = document.createElement('a');
+        a.href = hit.u;
+        a.className = 'flex flex-col gap-0.5 rounded-2xl px-3 py-2 hover:bg-surface2';
+        const t = document.createElement('span');
+        t.className = 'font-bold';
+        t.textContent = hit.t;
+        const d = document.createElement('span');
+        d.className = 'text-xs text-muted';
+        d.textContent = hit.s;
+        a.append(t, d);
+        panel.append(a);
+      }
+      panel.classList.remove('hidden');
+    }
+
+    input.addEventListener('focus', load);
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        input.value = '';
+        panel.classList.add('hidden');
+        input.blur();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!box.contains(e.target as Node)) panel.classList.add('hidden');
+    });
+  }
+</script>

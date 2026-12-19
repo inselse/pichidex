@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+---
+
+<Base title="Página no encontrada" description="Esta página no existe." noindex>
+  <section class="mx-auto grid max-w-2xl place-items-center px-4 py-24 text-center">
+    <p class="font-pixel text-7xl text-pink-deep">404</p>
+    <h1 class="mt-4 font-display text-3xl font-semibold">Un Pokémon salvaje se comió esta página</h1>
+    <p class="mt-2 text-muted">La dirección no existe o cambió de sitio.</p>
+    <a href={url('/')} class="btn btn-primary mt-6">Volver al inicio</a>
+  </section>
+</Base>

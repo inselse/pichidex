@@ -1,0 +1,108 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import FichaCard from '../../components/FichaCard.astro';
+import ModelViewer from '../../components/ModelViewer.astro';
+import { colorTipo, url } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const fichas = await getCollection('fichas');
+  return fichas.map((ficha) => ({
+    params: { seccion: ficha.data.seccion, slug: ficha.id },
+    props: { ficha },
+  }));
+}
+
+const { ficha } = Astro.props;
+const { Content } = await render(ficha);
+const secciones = await getCollection('secciones');
+const seccion = secciones.find((s) => s.id === ficha.data.seccion);
+const todas = await getCollection('fichas');
+const relacionadas = todas
+  .filter((f) => f.data.seccion === ficha.data.seccion && f.id !== ficha.id)
+  .slice(0, 4);
+
+const { titulo, descripcion, tipos, etiquetas, modelo, animacion, textura, shiny } = ficha.data;
+const conModelo = Boolean(modelo && textura);
+---
+
+<Base title={titulo} description={descripcion || `${titulo} en la wiki del modpack.`}>
+  <article class="mx-auto max-w-5xl px-4 pb-10 pt-10">
+    <nav class="text-sm text-muted" aria-label="Migas de pan">
+      <a href={url('/')} class="link-soft">Inicio</a>
+      <span aria-hidden="true"> / </span>
+      {
+        seccion ? (
+          <a href={url(`/${seccion.id}`)} class="link-soft">
+            {seccion.data.emoji} {seccion.data.nombre}
+          </a>
+        ) : (
+          <span>{ficha.data.seccion}</span>
+        )
+      }
+    </nav>
+
+    <header class="reveal mt-4 flex flex-wrap items-start gap-4">
+      <div class="min-w-0 flex-1">
+        <h1 class="font-display text-4xl font-semibold leading-tight sm:text-5xl">{titulo}</h1>
+        {descripcion && <p class="mt-2 max-w-prose text-lg text-muted">{descripcion}</p>}
+        {
+          tipos.length > 0 && (
+            <div class="mt-4 flex flex-wrap gap-2">
+              {tipos.map((tipo) => (
+                <span class="chip border-transparent" style={`background:${colorTipo(tipo)};color:#3d3b4f`}>
+                  {tipo}
+                </span>
+              ))}
+            </div>
+          )
+        }
+      </div>
+      {seccion && <span class="text-5xl" aria-hidden="true">{seccion.data.emoji}</span>}
+    </header>
+
+    {
+      conModelo && (
+        <div class="reveal mt-8">
+          <ModelViewer
+            modelo={modelo!}
+            animacion={animacion}
+            textura={textura!}
+            shiny={shiny}
+            nombre={titulo}
+          />
+          <p class="mt-2 text-center text-xs text-muted">
+            Arrastra para girar · rueda o pellizco para acercar · botones para cambiar de animación
+          </p>
+        </div>
+      )
+    }
+
+    <div class="prose-pichidex reveal mt-10 max-w-none">
+      <Content />
+    </div>
+
+    {
+      etiquetas.length > 0 && (
+        <div class="mt-10 flex flex-wrap gap-2 border-t-2 border-line pt-6">
+          {etiquetas.map((tag) => (
+            <span class="chip text-muted">#{tag}</span>
+          ))}
+        </div>
+      )
+    }
+  </article>
+
+  {
+    relacionadas.length > 0 && (
+      <section class="mx-auto max-w-6xl px-4 py-10">
+        <h2 class="font-display text-2xl font-semibold">También te puede gustar</h2>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {relacionadas.map((f) => (
+            <FichaCard ficha={f} emoji={seccion?.data.emoji ?? '✨'} />
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Base>

@@ -1,0 +1,236 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/site';
+
+const input =
+  'w-full rounded-2xl border-2 border-line bg-bg px-3 py-2 text-sm outline-none transition-colors focus:border-pink-deep';
+const label = 'mb-1 block text-xs font-bold uppercase tracking-wide text-muted';
+---
+
+<Base
+  title="Admin"
+  description="Panel de administración de Pichidex."
+  noindex
+>
+  <div class="mx-auto max-w-6xl px-4 py-10" data-admin>
+    <section class="card mx-auto max-w-xl p-8" data-gate>
+      <h1 class="font-display text-3xl font-semibold">Panel de administración 🔐</h1>
+      <p class="mt-2 text-sm text-muted">
+        Pega tu <strong>token fine-grained de GitHub</strong> con permiso
+        <code class="font-pixel">Contents: Read and write</code> solo sobre el repo
+        <code class="font-pixel">inselse/pichidex</code>. Se guarda únicamente en este navegador.
+      </p>
+      <form class="mt-5 flex flex-col gap-3 sm:flex-row" data-token-form>
+        <input
+          type="password"
+          class={input}
+          placeholder="github_pat_…"
+          autocomplete="off"
+          aria-label="Token de GitHub"
+          data-token-input
+        />
+        <button type="submit" class="btn btn-primary shrink-0">Entrar</button>
+      </form>
+      <p class="mt-3 text-sm font-bold text-pink-deep" data-gate-msg aria-live="polite"></p>
+      <p class="mt-4 text-xs text-muted">
+        ¿Cómo se crea? GitHub → Settings → Developer settings → Fine-grained tokens → Generate new
+        token → Repository access: solo <em>pichidex</em> → Permissions: Contents (Read and write).
+      </p>
+    </section>
+
+    <div class="hidden" data-app>
+      <header class="flex flex-wrap items-center gap-3">
+        <h1 class="font-display text-3xl font-semibold">Panel de administración</h1>
+        <div class="ml-auto flex items-center gap-2">
+          <a href={url('/')} class="btn btn-ghost">Ver la web</a>
+          <button type="button" class="btn btn-ghost" data-logout>Cerrar sesión</button>
+        </div>
+      </header>
+      <p class="mt-2 text-sm text-muted">
+        Cada guardado hace un commit a <code class="font-pixel">main</code>. GitHub Actions
+        reconstruye la web en 1-2 minutos.
+      </p>
+
+      <p class="hidden" data-log aria-live="polite"></p>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="card p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">🗂️ Secciones</h2>
+            <button type="button" class="chip hover:bg-surface2" data-s-nueva>
+              + Nueva
+            </button>
+          </div>
+          <ul class="mt-3 space-y-1" data-secciones></ul>
+
+          <div class="mt-5 border-t-2 border-line pt-4">
+            <h3 class="font-display text-lg font-semibold">Crear o editar sección</h3>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class={label} for="s-nombre">Nombre</label>
+                <input id="s-nombre" class={input} data-s-nombre placeholder="Ej: Leyendas" />
+              </div>
+              <div>
+                <label class={label} for="s-slug">Slug (URL)</label>
+                <input id="s-slug" class={input} data-s-slug placeholder="leyendas" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class={label} for="s-emoji">Emoji</label>
+                  <input id="s-emoji" class={input} data-s-emoji value="✨" />
+                </div>
+                <div>
+                  <label class={label} for="s-color">Color</label>
+                  <input
+                    id="s-color"
+                    type="color"
+                    class="h-[38px] w-full cursor-pointer rounded-2xl border-2 border-line bg-bg p-1"
+                    data-s-color
+                    value="#ffb7c5"
+                  />
+                </div>
+                <div>
+                  <label class={label} for="s-orden">Orden</label>
+                  <input id="s-orden" type="number" class={input} data-s-orden value="10" />
+                </div>
+              </div>
+              <div class="sm:col-span-2">
+                <label class={label} for="s-descripcion">Descripción</label>
+                <input
+                  id="s-descripcion"
+                  class={input}
+                  data-s-descripcion
+                  placeholder="Una línea que explique qué hay aquí"
+                />
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary mt-4" data-s-guardar>
+              Publicar sección
+            </button>
+          </div>
+        </section>
+
+        <section class="card p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">📝 Fichas</h2>
+            <button type="button" class="chip hover:bg-surface2" data-f-nueva>
+              + Nueva ficha
+            </button>
+          </div>
+          <div class="mt-3 max-h-60 space-y-1 overflow-auto" data-fichas></div>
+
+          <div class="mt-5 border-t-2 border-line pt-4">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class={label} for="f-seccion">Sección</label>
+                <select id="f-seccion" class={input} data-f-seccion></select>
+              </div>
+              <div>
+                <label class={label} for="f-orden">Orden</label>
+                <input id="f-orden" type="number" class={input} data-f-orden value="100" />
+              </div>
+              <div>
+                <label class={label} for="f-titulo">Título</label>
+                <input id="f-titulo" class={input} data-f-titulo placeholder="Ej: Darkzor" />
+              </div>
+              <div>
+                <label class={label} for="f-slug">Slug (URL)</label>
+                <input id="f-slug" class={input} data-f-slug placeholder="darkzor" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class={label} for="f-descripcion">Descripción corta</label>
+                <input
+                  id="f-descripcion"
+                  class={input}
+                  data-f-descripcion
+                  placeholder="Se muestra en las tarjetas y en Google"
+                />
+              </div>
+              <div>
+                <label class={label} for="f-tipos">Tipos (separados por coma)</label>
+                <input id="f-tipos" class={input} data-f-tipos placeholder="bicho, acero" />
+              </div>
+              <div>
+                <label class={label} for="f-etiquetas">Etiquetas (separadas por coma)</label>
+                <input id="f-etiquetas" class={input} data-f-etiquetas placeholder="fusion, jefe" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class={label} for="f-cuerpo">Contenido (Markdown)</label>
+                <textarea
+                  id="f-cuerpo"
+                  rows="7"
+                  class={input}
+                  data-f-cuerpo
+                  placeholder="## Cómo conseguirlo&#10;&#10;Escribe aquí…"></textarea>
+              </div>
+              <div class="sm:col-span-2">
+                <p class="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
+                  Modelo 3D (opcional)
+                </p>
+                <p class="mb-3 rounded-2xl bg-surface2 p-2 text-xs text-muted" data-f-modelo-actual>
+                  Sin modelo.
+                </p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class={label} for="f-geo">Geometría (.geo.json)</label>
+                    <input
+                      id="f-geo"
+                      type="file"
+                      accept=".json,application/json"
+                      class="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-pink file:px-3 file:py-1.5 file:font-bold file:text-[#3d3b4f]"
+                      data-f-geo
+                    />
+                  </div>
+                  <div>
+                    <label class={label} for="f-anim">Animaciones (.animation.json)</label>
+                    <input
+                      id="f-anim"
+                      type="file"
+                      accept=".json,application/json"
+                      class="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-mint file:px-3 file:py-1.5 file:font-bold file:text-[#3d3b4f]"
+                      data-f-anim
+                    />
+                  </div>
+                  <div>
+                    <label class={label} for="f-normal">Textura normal (.png)</label>
+                    <input
+                      id="f-normal"
+                      type="file"
+                      accept="image/png"
+                      class="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-sky file:px-3 file:py-1.5 file:font-bold file:text-[#3d3b4f]"
+                      data-f-normal
+                    />
+                  </div>
+                  <div>
+                    <label class={label} for="f-shiny">Textura shiny (.png, opcional)</label>
+                    <input
+                      id="f-shiny"
+                      type="file"
+                      accept="image/png"
+                      class="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-sun file:px-3 file:py-1.5 file:font-bold file:text-[#3d3b4f]"
+                      data-f-shiny
+                    />
+                  </div>
+                </div>
+                <p class="mt-2 text-xs text-muted">
+                  Se guardan en <code class="font-pixel">public/models/&lt;sección&gt;/&lt;slug&gt;/</code>.
+                </p>
+              </div>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn-primary" data-f-guardar>Publicar ficha</button>
+              <button type="button" class="btn btn-ghost hidden text-pink-deep" data-f-borrar>
+                Borrar ficha
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    import { initAdmin } from '../lib/admin';
+    initAdmin();
+  </script>
+</Base>

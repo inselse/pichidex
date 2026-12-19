@@ -1,0 +1,52 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { colorTipo, url } from '../lib/site';
+
+interface Props {
+  ficha: CollectionEntry<'fichas'>;
+  emoji?: string;
+}
+
+const { ficha, emoji = '✨' } = Astro.props;
+const { titulo, descripcion, tipos, textura } = ficha.data;
+const href = url(`/${ficha.data.seccion}/${ficha.id}`);
+---
+
+<a
+  href={href}
+  class="card group flex flex-col overflow-hidden p-3 transition-transform duration-300 hover:-translate-y-1 hover:rotate-[-0.5deg] hover:shadow-pop"
+>
+  <div class="relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface2/70">
+    {
+      textura ? (
+        <img
+          src={url(textura)}
+          alt={`Textura de ${titulo}`}
+          loading="lazy"
+          width="256"
+          height="256"
+          class="pixelated h-full w-full object-contain p-5 transition-transform duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <div class="grid h-full place-items-center text-5xl" aria-hidden="true">
+          {emoji}
+        </div>
+      )
+    }
+  </div>
+  <div class="flex flex-1 flex-col gap-1 px-1 pt-3">
+    <h3 class="font-display text-lg font-semibold leading-tight">{titulo}</h3>
+    {descripcion && <p class="line-clamp-2 text-sm text-muted">{descripcion}</p>}
+    {
+      tipos.length > 0 && (
+        <div class="mt-auto flex flex-wrap gap-1 pt-2">
+          {tipos.map((tipo) => (
+            <span class="chip border-transparent" style={`background:${colorTipo(tipo)};color:#3d3b4f`}>
+              {tipo}
+            </span>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</a>

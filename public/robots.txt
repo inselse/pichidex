@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /pichidex/admin/
+
+Sitemap: https://inselse.github.io/pichidex/sitemap-index.xml

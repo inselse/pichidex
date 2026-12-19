@@ -1,0 +1,269 @@
+@import '@fontsource-variable/fredoka';
+@import '@fontsource-variable/nunito';
+@import '@fontsource/pixelify-sans/400.css';
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   PALETA — cambia solo estos valores para rehacer el tema entero.
+   Cada color tiene su versión clara y oscura.
+------------------------------------------------------------------- */
+:root {
+  --c-bg: #fff8f0;
+  --c-surface: #ffffff;
+  --c-surface2: #fff1e6;
+  --c-ink: #3d3b4f;
+  --c-muted: #7a7488;
+  --c-line: #f1e3d7;
+  --c-pink: #ffb7c5;
+  --c-pink-deep: #f47c9b;
+  --c-mint: #a8e6cf;
+  --c-sky: #a0d8f1;
+  --c-sun: #ffd97d;
+  --c-lilac: #cdb4f6;
+  --sh-soft: 0 10px 30px -18px rgba(61, 59, 79, 0.45);
+  --sh-pop: 0 18px 40px -24px rgba(61, 59, 79, 0.55);
+}
+
+[data-theme='dark'] {
+  --c-bg: #1b1822;
+  --c-surface: #262230;
+  --c-surface2: #2f2a3b;
+  --c-ink: #f3edf9;
+  --c-muted: #b6aec6;
+  --c-line: #3a3347;
+  --c-pink: #ff9db4;
+  --c-pink-deep: #ff7d9c;
+  --c-mint: #8fdcbc;
+  --c-sky: #86c9ea;
+  --c-sun: #f5c86b;
+  --c-lilac: #b79bef;
+  --sh-soft: 0 10px 30px -18px rgba(0, 0, 0, 0.7);
+  --sh-pop: 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface2: var(--c-surface2);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-pink: var(--c-pink);
+  --color-pink-deep: var(--c-pink-deep);
+  --color-mint: var(--c-mint);
+  --color-sky: var(--c-sky);
+  --color-sun: var(--c-sun);
+  --color-lilac: var(--c-lilac);
+  --font-display: 'Fredoka Variable', system-ui, sans-serif;
+  --font-sans: 'Nunito Variable', system-ui, sans-serif;
+  --font-pixel: 'Pixelify Sans', monospace;
+  --radius-blob: 1.75rem;
+  --shadow-soft: var(--sh-soft);
+  --shadow-pop: var(--sh-pop);
+}
+
+/* ------------------------------------------------------------------ */
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--c-pink);
+  color: #3d3b4f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-pink-deep);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Fondos decorativos */
+.blobs {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.blobs span {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(70px);
+  opacity: 0.5;
+  animation: floaty 14s ease-in-out infinite;
+}
+.blobs span:nth-child(1) {
+  width: 34rem;
+  height: 34rem;
+  left: -10rem;
+  top: -8rem;
+  background: var(--c-pink);
+}
+.blobs span:nth-child(2) {
+  width: 28rem;
+  height: 28rem;
+  right: -8rem;
+  top: 12rem;
+  background: var(--c-mint);
+  animation-delay: -4s;
+}
+.blobs span:nth-child(3) {
+  width: 26rem;
+  height: 26rem;
+  left: 20%;
+  bottom: -14rem;
+  background: var(--c-sky);
+  animation-delay: -8s;
+}
+[data-theme='dark'] .blobs span {
+  opacity: 0.22;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5rem, -1.5rem, 0) scale(1.06);
+  }
+}
+
+/* Piezas reutilizables */
+@layer components {
+  .card {
+    @apply rounded-3xl border-2 border-line bg-surface shadow-soft;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border-2 border-line bg-surface2 px-3 py-1 text-xs font-bold;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border-2 px-5 py-2.5 font-display text-sm font-semibold transition-transform duration-200;
+  }
+  .btn:hover {
+    transform: translateY(-2px) scale(1.02);
+  }
+  .btn:active {
+    transform: translateY(0) scale(0.98);
+  }
+  .btn-primary {
+    @apply border-pink-deep/30 bg-pink text-[#3d3b4f] shadow-soft;
+  }
+  .btn-ghost {
+    @apply border-line bg-surface text-ink;
+  }
+  .link-soft {
+    @apply underline decoration-pink-deep/50 decoration-2 underline-offset-4 transition-colors hover:decoration-pink-deep;
+  }
+}
+
+code {
+  font-family: var(--font-pixel);
+  font-size: 0.95em;
+  background: var(--c-surface2);
+  border: 1px solid var(--c-line);
+  border-radius: 0.4rem;
+  padding: 0.05rem 0.35rem;
+}
+
+/* Pixel perfect para texturas de Minecraft */
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* Aparición suave de contenido (se activa con JS, sin JS queda visible) */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Prosa del cuerpo de las fichas */
+.prose-pichidex {
+  line-height: 1.8;
+}
+.prose-pichidex :where(h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 1.6em 0 0.6em;
+  line-height: 1.25;
+}
+.prose-pichidex :where(p, ul, ol) {
+  margin: 0.9em 0;
+}
+.prose-pichidex :where(ul) {
+  list-style: none;
+  padding-left: 0;
+}
+.prose-pichidex :where(ul) li {
+  position: relative;
+  padding-left: 1.4em;
+}
+.prose-pichidex :where(ul) li::before {
+  content: '✦';
+  position: absolute;
+  left: 0;
+  color: var(--c-pink-deep);
+}
+.prose-pichidex :where(ol) {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-pichidex :where(a) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--c-pink-deep) 55%, transparent);
+}
+.prose-pichidex :where(code) {
+  background: var(--c-surface2);
+  border: 1px solid var(--c-line);
+  border-radius: 0.4rem;
+  padding: 0.1rem 0.35rem;
+  font-family: var(--font-pixel);
+  font-size: 0.95em;
+}
+.prose-pichidex :where(img) {
+  border-radius: 1.25rem;
+  border: 2px solid var(--c-line);
+}
+.prose-pichidex :where(blockquote) {
+  border-left: 4px solid var(--c-pink);
+  padding-left: 1rem;
+  color: var(--c-muted);
+  margin: 1em 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
