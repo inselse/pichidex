@@ -59,7 +59,7 @@ function compileExpr(expr: string): (t: number) => number {
     return () => 0;
   }
   const js = expr
-    .replace(/query\.anim_time/g, 't')
+    .replace(/\b(?:query|q)\.anim_time\b/g, 't')
     .replace(/math\.cos/g, 'cos')
     .replace(/math\.sin/g, 'sin')
     .replace(/math\.clamp/g, 'clamp')
@@ -93,28 +93,32 @@ function compileExpr(expr: string): (t: number) => number {
   return out;
 }
 
-function evalVec(value: unknown, t: number): Vec3 {
-  if (Array.isArray(value)) {
-    return [0, 1, 2].map((i) => {
-      const v = value[i];
-      return typeof v === 'number' ? v : typeof v === 'string' ? compileExpr(v)(t) : 0;
-    }) as Vec3;
-  }
-  return [0, 0, 0];
+function evalScalar(value: unknown, t: number): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return compileExpr(value)(t);
+  return 0;
 }
 
-function keyframeVec(value: unknown, t: number): Vec3 {
-  if (Array.isArray(value)) return evalVec(value, t);
-  if (value && typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    return evalVec(obj.post ?? obj.pre ?? [0, 0, 0], t);
+function evalVec(value: unknown, t: number): Vec3 {
+  if (Array.isArray(value)) {
+    return [0, 1, 2].map((i) => evalScalar(value[i], t)) as Vec3;
   }
-  return [0, 0, 0];
+  // Un número o expresión suelta aplica a los tres ejes
+  const s = evalScalar(value, t);
+  return [s, s, s];
+}
+
+function keyframeVec(value: unknown, t: number, usePre = false): Vec3 {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    return evalVec((usePre ? obj.pre : obj.post) ?? obj.post ?? obj.pre ?? [0, 0, 0], t);
+  }
+  return evalVec(value, t);
 }
 
 function channelAt(raw: unknown, t: number): Vec3 {
   if (Array.isArray(raw)) return evalVec(raw, t);
-  if (!raw || typeof raw !== 'object') return [0, 0, 0];
+  if (typeof raw !== 'object' || raw === null) return evalVec(raw, t);
 
   const frames = Object.keys(raw)
     .map((k) => ({ time: Number(k), value: (raw as Record<string, unknown>)[k] }))
@@ -131,7 +135,7 @@ function channelAt(raw: unknown, t: number): Vec3 {
   const a = frames[i];
   const b = frames[i + 1];
   const va = keyframeVec(a.value, t);
-  const vb = keyframeVec(b.value, t);
+  const vb = keyframeVec(b.value, t, true);
   const f = b.time === a.time ? 0 : (t - a.time) / (b.time - a.time);
   return [va[0] + (vb[0] - va[0]) * f, va[1] + (vb[1] - va[1]) * f, va[2] + (vb[2] - va[2]) * f];
 }
@@ -140,94 +144,118 @@ function channelAt(raw: unknown, t: number): Vec3 {
 /* Geometría                                                          */
 /* ------------------------------------------------------------------ */
 
-type Face = { corners: [Vec3, Vec3, Vec3, Vec3]; normal: Vec3; uv: [number, number, number, number] };
+type Face = {
+  corners: [Vec3, Vec3, Vec3, Vec3];
+  uvs: [[number, number], [number, number], [number, number], [number, number]];
+  normal: Vec3;
+};
+
+/* Todo se construye en el espacio de Blockbench (X espejada y rotaciones X/Y
+   negadas), igual que al importar un .geo.json en Blockbench. */
+const originB = (pivot?: Vec3): Vec3 => (pivot ? [-pivot[0], pivot[1], pivot[2]] : [0, 0, 0]);
 
 function buildCube(cube: Cube, texW: number, texH: number, target: Face[]) {
   const inflate = cube.inflate ?? 0;
   const [ox, oy, oz] = cube.origin;
   const [sw, sh, sd] = cube.size;
-  const x0 = ox - inflate;
+  const x0 = -(ox + sw) - inflate;
+  const x1 = -ox + inflate;
   const y0 = oy - inflate;
-  const z0 = oz - inflate;
-  const x1 = ox + sw + inflate;
   const y1 = oy + sh + inflate;
+  const z0 = oz - inflate;
   const z1 = oz + sd + inflate;
 
+  const c = originB(cube.pivot);
   const rot = cube.rotation
     ? new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(cube.rotation[0] * DEG, cube.rotation[1] * DEG, cube.rotation[2] * DEG, 'ZYX')
+        new THREE.Euler(
+          -cube.rotation[0] * DEG,
+          -cube.rotation[1] * DEG,
+          cube.rotation[2] * DEG,
+          'ZYX'
+        )
       )
     : null;
-  const pivot = new THREE.Vector3(...(cube.pivot ?? cube.origin));
+  const pivot = new THREE.Vector3(c[0], c[1], c[2]);
   const v = new THREE.Vector3();
   const place = (x: number, y: number, z: number): Vec3 => {
     v.set(x, y, z);
     if (rot) v.sub(pivot).applyQuaternion(rot).add(pivot);
     return [v.x, v.y, v.z];
   };
-
-  const [u, vv] = cube.uv;
-  const w = sw;
-  const h = sh;
-  const d = sd;
-  const rects: Record<string, [number, number, number, number]> = {
-    // x, y, ancho, alto en píxeles de textura
-    east: [u, vv + d, d, h],
-    west: [u + d + w, vv + d, d, h],
-    up: [u + d + w, vv, w, d],
-    down: [u + d, vv, w, d],
-    south: [u + d + w + d, vv + d, w, h],
-    north: [u + d, vv + d, w, h],
+  const normal = (x: number, y: number, z: number): Vec3 => {
+    if (!rot) return [x, y, z];
+    v.set(x, y, z).applyQuaternion(rot);
+    return [v.x, v.y, v.z];
   };
 
-  const faceUV = (name: keyof typeof rects): [number, number, number, number] => {
-    const [px, py, pw, ph] = rects[name];
-    let ua = px / texW;
-    let ub = (px + pw) / texW;
-    if (cube.mirror) [ua, ub] = [ub, ua];
-    return [ua, 1 - (py + ph) / texH, ub, 1 - py / texH];
+  // UV de caja de Blockbench; el tamaño se redondea hacia abajo
+  const w = Math.floor(sw + 1e-7);
+  const h = Math.floor(sh + 1e-7);
+  const d = Math.floor(sd + 1e-7);
+  const [u, vv] = cube.uv;
+  // [u0, vFila0, u1, vFila1] en píxeles, tal cual los usa Blockbench
+  const rects: Record<string, [number, number, number, number]> = {
+    east: [u, vv + d, u + d, vv + d + h],
+    west: [u + d + w, vv + d, u + 2 * d + w, vv + d + h],
+    up: [u + d + w, vv + d, u + d, vv],
+    down: [u + d + 2 * w, vv, u + d + w, vv + d],
+    south: [u + 2 * d + w, vv + d, u + 2 * d + 2 * w, vv + d + h],
+    north: [u + d, vv + d, u + d + w, vv + d + h],
+  };
+  if (cube.mirror) {
+    for (const key of Object.keys(rects)) {
+      const r = rects[key];
+      rects[key] = [r[2], r[1], r[0], r[3]];
+    }
+    [rects.east, rects.west] = [rects.west, rects.east];
+  }
+  const faceUV = (name: keyof typeof rects): Face['uvs'] => {
+    const [u0, va, u1, vb] = rects[name];
+    return [
+      [u0 / texW, 1 - va / texH],
+      [u1 / texW, 1 - va / texH],
+      [u0 / texW, 1 - vb / texH],
+      [u1 / texW, 1 - vb / texH],
+    ];
   };
 
   const faces: Array<[keyof typeof rects, [Vec3, Vec3, Vec3, Vec3], Vec3]> = [
-    ['east', [place(x1, y1, z1), place(x1, y1, z0), place(x1, y0, z1), place(x1, y0, z0)], [1, 0, 0]],
-    ['west', [place(x0, y1, z0), place(x0, y1, z1), place(x0, y0, z0), place(x0, y0, z1)], [-1, 0, 0]],
-    ['up', [place(x0, y1, z0), place(x1, y1, z0), place(x0, y1, z1), place(x1, y1, z1)], [0, 1, 0]],
-    ['down', [place(x0, y0, z1), place(x1, y0, z1), place(x0, y0, z0), place(x1, y0, z0)], [0, -1, 0]],
-    ['south', [place(x0, y1, z1), place(x1, y1, z1), place(x0, y0, z1), place(x1, y0, z1)], [0, 0, 1]],
-    ['north', [place(x1, y1, z0), place(x0, y1, z0), place(x1, y0, z0), place(x0, y0, z0)], [0, 0, -1]],
+    ['east', [place(x1, y1, z1), place(x1, y1, z0), place(x1, y0, z1), place(x1, y0, z0)], normal(1, 0, 0)],
+    ['west', [place(x0, y1, z0), place(x0, y1, z1), place(x0, y0, z0), place(x0, y0, z1)], normal(-1, 0, 0)],
+    ['up', [place(x0, y1, z0), place(x1, y1, z0), place(x0, y1, z1), place(x1, y1, z1)], normal(0, 1, 0)],
+    ['down', [place(x0, y0, z1), place(x1, y0, z1), place(x0, y0, z0), place(x1, y0, z0)], normal(0, -1, 0)],
+    ['south', [place(x0, y1, z1), place(x1, y1, z1), place(x0, y0, z1), place(x1, y0, z1)], normal(0, 0, 1)],
+    ['north', [place(x1, y1, z0), place(x0, y1, z0), place(x1, y0, z0), place(x0, y0, z0)], normal(0, 0, -1)],
   ];
 
-  for (const [name, corners, normal] of faces) {
-    target.push({ corners, normal, uv: faceUV(name) });
+  for (const [name, corners, n] of faces) {
+    target.push({ corners, normal: n, uvs: faceUV(name) });
   }
 }
 
-function boneGeometry(bone: Bone, texW: number, texH: number): THREE.BufferGeometry | null {
+function boneGeometry(
+  bone: Bone,
+  origin: Vec3,
+  texW: number,
+  texH: number
+): THREE.BufferGeometry | null {
   if (!bone.cubes?.length) return null;
   const faces: Face[] = [];
   for (const cube of bone.cubes) buildCube(cube, texW, texH, faces);
   if (!faces.length) return null;
 
-  const pivot = bone.pivot ?? [0, 0, 0];
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
+  const order = [0, 2, 1, 2, 3, 1];
 
   for (const face of faces) {
-    const [ua, va, ub, vb] = face.uv;
-    const [tl, tr, bl, br] = face.corners;
-    const corners: Array<[Vec3, number, number]> = [
-      [tl, ua, vb],
-      [tr, ub, vb],
-      [bl, ua, va],
-      [tl, ua, vb],
-      [bl, ua, va],
-      [br, ub, va],
-    ];
-    for (const [p, uCoord, vCoord] of corners) {
-      positions.push(p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]);
+    for (const idx of order) {
+      const p = face.corners[idx];
+      positions.push(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]);
       normals.push(...face.normal);
-      uvs.push(uCoord, vCoord);
+      uvs.push(...face.uvs[idx]);
     }
   }
 
@@ -282,6 +310,7 @@ export async function loadModel(
   const group = new THREE.Group();
   const nodes = new Map<string, THREE.Object3D>();
   const boneData = new Map<string, Bone>();
+  const rests = new Map<string, { rot: Vec3; pos: Vec3 }>();
 
   for (const bone of geometry.bones) {
     const node = new THREE.Object3D();
@@ -294,13 +323,22 @@ export async function loadModel(
   for (const bone of geometry.bones) {
     const node = nodes.get(bone.name)!;
     const parent = bone.parent ? nodes.get(bone.parent) : undefined;
-    const pivot = bone.pivot ?? [0, 0, 0];
-    const parentPivot = parent && bone.parent ? (boneData.get(bone.parent)?.pivot ?? [0, 0, 0]) : [0, 0, 0];
-    node.position.set(pivot[0] - parentPivot[0], pivot[1] - parentPivot[1], pivot[2] - parentPivot[2]);
-    if (bone.rotation) {
-      node.rotation.set(bone.rotation[0] * DEG, bone.rotation[1] * DEG, bone.rotation[2] * DEG, 'ZYX');
-    }
-    const geo = boneGeometry(bone, texW, texH);
+    const origin = originB(bone.pivot);
+    const parentOrigin = parent && bone.parent ? originB(boneData.get(bone.parent)?.pivot) : [0, 0, 0];
+    node.position.set(
+      origin[0] - parentOrigin[0],
+      origin[1] - parentOrigin[1],
+      origin[2] - parentOrigin[2]
+    );
+    const rot: Vec3 = bone.rotation
+      ? [-bone.rotation[0] * DEG, -bone.rotation[1] * DEG, bone.rotation[2] * DEG]
+      : [0, 0, 0];
+    node.rotation.set(rot[0], rot[1], rot[2], 'ZYX');
+    rests.set(bone.name, {
+      rot,
+      pos: [node.position.x, node.position.y, node.position.z],
+    });
+    const geo = boneGeometry(bone, origin, texW, texH);
     if (geo) {
       const mesh = new THREE.Mesh(geo, material);
       mesh.frustumCulled = false;
@@ -329,7 +367,7 @@ export async function loadModel(
       const animJson: AnimationJson = await fetch(animUrl).then((r) => r.json());
       for (const [key, anim] of Object.entries(animJson.animations ?? {})) {
         const name = key.split('.').pop() ?? key;
-        const clip = buildClip(name, anim, nodes);
+        const clip = buildClip(name, anim, nodes, rests);
         if (clip) clips[name] = clip;
       }
     } catch {
@@ -354,7 +392,8 @@ export async function loadModel(
 function buildClip(
   name: string,
   anim: NonNullable<AnimationJson['animations']>[string],
-  nodes: Map<string, THREE.Object3D>
+  nodes: Map<string, THREE.Object3D>,
+  rests: Map<string, { rot: Vec3; pos: Vec3 }>
 ): THREE.AnimationClip | null {
   const bones = anim.bones ?? {};
   const bonesWithTracks = Object.keys(bones).filter((b) => nodes.has(b));
@@ -384,16 +423,22 @@ function buildClip(
   const tracks: THREE.KeyframeTrack[] = [];
 
   for (const boneName of bonesWithTracks) {
-    const node = nodes.get(boneName)!;
+    const rest = rests.get(boneName) ?? { rot: [0, 0, 0] as Vec3, pos: [0, 0, 0] as Vec3 };
     const channels = bones[boneName];
 
+    // Los keyframes de Bedrock son offsets aditivos sobre la pose de reposo
     if (channels.rotation) {
       const values: number[] = [];
       const q = new THREE.Quaternion();
       const e = new THREE.Euler();
       for (const t of times) {
         const [rx, ry, rz] = channelAt(channels.rotation, t);
-        e.set(rx * DEG, ry * DEG, rz * DEG, 'ZYX');
+        e.set(
+          rest.rot[0] - rx * DEG,
+          rest.rot[1] - ry * DEG,
+          rest.rot[2] + rz * DEG,
+          'ZYX'
+        );
         q.setFromEuler(e);
         values.push(q.x, q.y, q.z, q.w);
       }
@@ -401,20 +446,21 @@ function buildClip(
     }
 
     if (channels.position) {
-      const base = node.position;
       const values: number[] = [];
       for (const t of times) {
         const [x, y, z] = channelAt(channels.position, t);
-        values.push(base.x + x, base.y + y, base.z + z);
+        values.push(rest.pos[0] - x, rest.pos[1] + y, rest.pos[2] + z);
       }
       tracks.push(new THREE.VectorKeyframeTrack(`${boneName}.position`, times, values));
     }
 
     if (channels.scale) {
       const values: number[] = [];
+      // Escala 0 oculta la pieza; se usa un valor mínimo para no degenerar matrices
+      const safe = (n: number) => (Math.abs(n) < 1e-4 ? (n < 0 ? -1e-4 : 1e-4) : n);
       for (const t of times) {
         const [x, y, z] = channelAt(channels.scale, t);
-        values.push(x || 1, y || 1, z || 1);
+        values.push(safe(x), safe(y), safe(z));
       }
       tracks.push(new THREE.VectorKeyframeTrack(`${boneName}.scale`, times, values));
     }

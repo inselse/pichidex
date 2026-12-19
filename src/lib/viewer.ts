@@ -32,11 +32,11 @@ export async function mountViewer(root: HTMLElement) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 4000);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a86a8, 2.1));
-  const key = new THREE.DirectionalLight(0xffffff, 1.9);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a94b4, 1.55));
+  const key = new THREE.DirectionalLight(0xffffff, 1.15);
   key.position.set(3, 6, 5);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+  const fill = new THREE.DirectionalLight(0xe6ecff, 0.45);
   fill.position.set(-4, 2, -4);
   scene.add(fill);
 
@@ -121,7 +121,7 @@ export async function mountViewer(root: HTMLElement) {
   }
 
   let shinyOn = false;
-  let normalTex: THREE.Texture | null = null;
+  const normalTex = materials[0]?.map ?? null;
   let shinyTex: THREE.Texture | null = null;
   shinyBtn?.addEventListener('click', async () => {
     if (!shinyUrl) return;
@@ -131,7 +131,6 @@ export async function mountViewer(root: HTMLElement) {
         shinyTex ??= await loadTexture(shinyUrl);
         for (const m of materials) m.map = shinyTex;
       } else {
-        normalTex ??= materials[0]?.map ?? null;
         for (const m of materials) m.map = normalTex;
       }
       for (const m of materials) m.needsUpdate = true;
