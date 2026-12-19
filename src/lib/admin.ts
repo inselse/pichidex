@@ -238,7 +238,7 @@ export function initAdmin() {
     gateMsg.textContent = 'Comprobando token…';
     token = value;
     try {
-      await api('/');
+      await api('');
       localStorage.setItem(TOKEN_KEY, token);
       tokenInput.value = '';
       gateMsg.textContent = '';
@@ -657,7 +657,7 @@ export function initAdmin() {
       const saved = localStorage.getItem(TOKEN_KEY);
       if (!saved) return showGate();
       token = saved;
-      await api('/');
+      await api('');
       await showApp();
     } catch {
       token = '';
