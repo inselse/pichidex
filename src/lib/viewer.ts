@@ -58,13 +58,34 @@ export async function mountViewer(root: HTMLElement) {
     status?.classList.remove('hidden');
   }
 
+  const frameBox = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  const frameSize = new THREE.Vector3();
+  const frameCenter = new THREE.Vector3();
+
+  // Encuadra sobre la pose actual (algunas animaciones elevan el modelo) e ignora
+  // piezas que la animación manda bajo el suelo para ocultarlas
   function frame() {
     if (!model) return;
-    const { size } = model;
-    const maxDim = Math.max(size.x, size.y, size.z);
+    model.group.updateMatrixWorld(true);
+    frameBox.makeEmpty();
+    model.group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      meshBox.copy(obj.geometry.boundingBox!).applyMatrix4(obj.matrixWorld);
+      if (meshBox.max.y > 0) frameBox.union(meshBox);
+    });
+    if (frameBox.isEmpty()) frameBox.setFromObject(model.group);
+    frameBox.getSize(frameSize);
+    frameBox.getCenter(frameCenter);
+    const maxDim = Math.max(frameSize.x, frameSize.y, frameSize.z) || 1;
     const dist = (maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.38;
-    controls.target.set(0, size.y * 0.42, 0);
-    camera.position.set(dist * 0.22, size.y * 0.52, dist);
+    controls.target.copy(frameCenter);
+    camera.position.set(
+      frameCenter.x + dist * 0.22,
+      frameCenter.y + dist * 0.08,
+      frameCenter.z + dist
+    );
     controls.minDistance = dist * 0.45;
     controls.maxDistance = dist * 3.2;
     controls.update();
@@ -99,7 +120,6 @@ export async function mountViewer(root: HTMLElement) {
   });
 
   status?.classList.add('hidden');
-  frame();
 
   const clips = Object.keys(model.clips);
   if (clips.length) {
@@ -118,7 +138,9 @@ export async function mountViewer(root: HTMLElement) {
       animBar?.append(btn);
     }
     play(orden[0]);
+    mixer.update(0);
   }
+  frame();
 
   let shinyOn = false;
   const normalTex = materials[0]?.map ?? null;
