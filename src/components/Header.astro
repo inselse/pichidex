@@ -123,6 +123,7 @@ const activa = (id: string) => path.replace(/\/$/, '') === url(`/${id}`);
         index = [];
       }
       loading = false;
+      if (input.value.trim()) render();
     }
 
     function render() {

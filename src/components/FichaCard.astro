@@ -1,4 +1,6 @@
 ---
+import fs from 'node:fs';
+import path from 'node:path';
 import type { CollectionEntry } from 'astro:content';
 import { colorTipo, url } from '../lib/site';
 
@@ -10,6 +12,12 @@ interface Props {
 const { ficha, emoji = '✨' } = Astro.props;
 const { titulo, descripcion, tipos, textura } = ficha.data;
 const href = url(`/${ficha.data.seccion}/${ficha.id}`);
+
+// Miniatura 3D generada junto al modelo; si no existe, se muestra la textura
+const rutaThumb = textura?.replace(/normal\.png$/, 'thumb.png');
+const thumb =
+  rutaThumb && fs.existsSync(path.join(process.cwd(), 'public', rutaThumb)) ? rutaThumb : null;
+const imagen = thumb ?? textura;
 ---
 
 <a
@@ -18,14 +26,17 @@ const href = url(`/${ficha.data.seccion}/${ficha.id}`);
 >
   <div class="relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface2/70">
     {
-      textura ? (
+      imagen ? (
         <img
-          src={url(textura)}
-          alt={`Textura de ${titulo}`}
+          src={url(imagen)}
+          alt={`${titulo}${thumb ? ' en 3D' : ' (textura)'}`}
           loading="lazy"
-          width="256"
-          height="256"
-          class="pixelated h-full w-full object-contain p-5 transition-transform duration-300 group-hover:scale-105"
+          width="640"
+          height="480"
+          class:list={[
+            'h-full w-full transition-transform duration-300 group-hover:scale-105',
+            thumb ? 'object-contain' : 'pixelated object-contain p-5',
+          ]}
         />
       ) : (
         <div class="grid h-full place-items-center text-5xl" aria-hidden="true">
